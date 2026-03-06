@@ -1,10 +1,112 @@
-var express = require('express');
-var router = express.Router();
+const express = require('express');
+const router = express.Router();
+const User = require('../models/User');
 
-/* GET users listing. */
-///api/v1/users
-router.get('/', function(req, res, next) {
-  res.send('respond with a resource');
+// GET all users
+router.get('/', async (req, res) => {
+  try {
+    const users = await User.find({ isDeleted: false }).populate('role');
+    res.json(users);
+  } catch (error) {
+    res.status(500).json({ message: error.message });
+  }
+});
+
+// GET user by id
+router.get('/:id', async (req, res) => {
+  try {
+    const user = await User.findOne({ _id: req.params.id, isDeleted: false }).populate('role');
+    if (!user) return res.status(404).json({ message: 'User not found' });
+    res.json(user);
+  } catch (error) {
+    res.status(500).json({ message: error.message });
+  }
+});
+
+// CREATE user
+router.post('/', async (req, res) => {
+  const user = new User({
+    username: req.body.username,
+    password: req.body.password,
+    email: req.body.email,
+    fullName: req.body.fullName,
+    avatarUrl: req.body.avatarUrl,
+    status: req.body.status,
+    role: req.body.role,
+    loginCount: req.body.loginCount
+  });
+  try {
+    const newUser = await user.save();
+    res.status(201).json(newUser);
+  } catch (error) {
+    res.status(400).json({ message: error.message });
+  }
+});
+
+// UPDATE user
+router.put('/:id', async (req, res) => {
+  try {
+    const user = await User.findById(req.params.id);
+    if (!user) return res.status(404).json({ message: 'User not found' });
+
+    if (req.body.username != null) user.username = req.body.username;
+    if (req.body.password != null) user.password = req.body.password;
+    if (req.body.email != null) user.email = req.body.email;
+    if (req.body.fullName != null) user.fullName = req.body.fullName;
+    if (req.body.avatarUrl != null) user.avatarUrl = req.body.avatarUrl;
+    if (req.body.status != null) user.status = req.body.status;
+    if (req.body.role != null) user.role = req.body.role;
+    if (req.body.loginCount != null) user.loginCount = req.body.loginCount;
+
+    const updatedUser = await user.save();
+    res.json(updatedUser);
+  } catch (error) {
+    res.status(400).json({ message: error.message });
+  }
+});
+
+// SOFT DELETE user
+router.delete('/:id', async (req, res) => {
+  try {
+    const user = await User.findById(req.params.id);
+    if (!user || user.isDeleted) return res.status(404).json({ message: 'User not found' });
+
+    user.isDeleted = true;
+    await user.save();
+    res.json({ message: 'User soft deleted' });
+  } catch (error) {
+    res.status(500).json({ message: error.message });
+  }
+});
+
+// POST /enable
+router.post('/enable', async (req, res) => {
+  try {
+    const { email, username } = req.body;
+    const user = await User.findOne({ email, username, isDeleted: false });
+    if (!user) return res.status(404).json({ message: 'User not found' });
+
+    user.status = true;
+    await user.save();
+    res.json({ message: 'User enabled' });
+  } catch (error) {
+    res.status(500).json({ message: error.message });
+  }
+});
+
+// POST /disable
+router.post('/disable', async (req, res) => {
+  try {
+    const { email, username } = req.body;
+    const user = await User.findOne({ email, username, isDeleted: false });
+    if (!user) return res.status(404).json({ message: 'User not found' });
+
+    user.status = false;
+    await user.save();
+    res.json({ message: 'User disabled' });
+  } catch (error) {
+    res.status(500).json({ message: error.message });
+  }
 });
 
 module.exports = router;
